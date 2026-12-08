@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DINO RUN</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#eaf3ff;color:#172033;font-family:system-ui,-apple-system,Arial,sans-serif;display:flex;min-height:100svh;align-items:center;justify-content:center;overflow:hidden}
+main{width:min(94vw,760px);text-align:center;padding:18px}
+h1{font-size:clamp(28px,7vw,46px);margin:0 0 6px} p{margin:4px 0 14px;color:#536176}
+#hud{display:flex;justify-content:space-between;font-weight:800;font-size:17px;margin:0 4px 8px}
+canvas{width:100%;height:auto;display:block;background:linear-gradient(#cfe7ff,#f8fbff 75%);border:3px solid #263449;border-radius:16px;touch-action:manipulation}
+.controls{display:flex;gap:12px;margin-top:12px}
+button{border:0;border-radius:14px;padding:15px 18px;font-size:18px;font-weight:800;background:#20334f;color:white;flex:1;touch-action:manipulation}
+button:active{transform:scale(.98);background:#36577f}
+small{display:block;margin-top:10px;color:#68758a}
+</style>
+</head>
+<body>
+<main>
+<h1>🦖 DINO RUN</h1>
+<p>Тапай по экрану или жми ПРОБЕЛ, чтобы прыгать!</p>
+<div id="hud"><span id="score">Счёт: 0</span><span id="best">Рекорд: 0</span></div>
+<canvas id="game" width="720" height="300" aria-label="Игра Динозаврик"></canvas>
+<div class="controls">
+<button id="jump">⬆ ПРЫЖОК</button>
+<button id="restart">↻ ЗАНОВО</button>
+</div>
+<small>Перепрыгивай кактусы. Чем дольше живёшь, тем быстрее игра.</small>
+</main>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best');
+let dino, obstacles, score, speed, frame, over, started, best=Number(localStorage.getItem('dinoBest')||0);
+bestEl.textContent='Рекорд: '+best;
+function reset(){dino={x:76,y:218,w:42,h:48,vy:0};obstacles=[];score=0;speed=5;frame=0;over=false;started=true;scoreEl.textContent='Счёт: 0';}
+function jump(){if(over){reset();return;} if(!started)reset(); if(dino.y>=218){dino.vy=-14.5;}}
+function cactus(x){return {x,y:222,w:25,h:44};}
+function drawDino(){
+  ctx.fillStyle='#23965b';ctx.fillRect(dino.x+5,dino.y+10,30,34);
+  ctx.fillRect(dino.x+22,dino.y,23,20);
+  ctx.fillRect(dino.x+30,dino.y+4,4,4);
+  ctx.fillRect(dino.x+10,dino.y+39,8,9);ctx.fillRect(dino.x+29,dino.y+39,8,9);
+  ctx.fillStyle='white';ctx.fillRect(dino.x+35,dino.y+5,5,5);
+  ctx.fillStyle='#172033';ctx.fillRect(dino.x+38,dino.y+6,2,2);
+}
+function drawCactus(o){
+  ctx.fillStyle='#247a43';ctx.fillRect(o.x+8,o.y,10,o.h);
+  ctx.fillRect(o.x,o.y+12,9,7);ctx.fillRect(o.x,o.y+12,5,18);
+  ctx.fillRect(o.x+17,o.y+21,9,7);ctx.fillRect(o.x+21,o.y+21,5,16);
+}
+function collide(a,b){return a.x+8<b.x+b.w-3&&a.x+a.w-4>b.x+3&&a.y+7<b.y+b.h&&a.y+a.h>b.y+4;}
+function loop(){
+  ctx.clearRect(0,0,720,300);
+  ctx.fillStyle='#d9eaff';ctx.beginPath();ctx.arc(590,55,24,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#59677a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,266);ctx.lineTo(720,266);ctx.stroke();
+  for(let x=20;x<720;x+=90){ctx.fillStyle='#a5b6c9';ctx.fillRect((x-frame*speed*.35)%720,275,28,3);}
+  if(started&&!over){
+    frame++;dino.vy+=.72;dino.y+=dino.vy;if(dino.y>218){dino.y=218;dino.vy=0;}
+    if(frame%Math.max(42,Math.floor(92-speed*3))===0)obstacles.push(cactus(730));
+    obstacles.forEach(o=>o.x-=speed);obstacles=obstacles.filter(o=>o.x>-40);
+    for(const o of obstacles)if(collide(dino,o))over=true;
+    score++;speed=Math.min(12,5+score/700);
+    const shown=Math.floor(score/5);scoreEl.textContent='Счёт: '+shown;
+    if(shown>best){best=shown;localStorage.setItem('dinoBest',best);bestEl.textContent='Рекорд: '+best;}
+  }
+  drawDino();obstacles.forEach(drawCactus);
+  if(!started){ctx.fillStyle='#172033';ctx.font='bold 27px system-ui';ctx.textAlign='center';ctx.fillText('НАЖМИ, ЧТОБЫ НАЧАТЬ',360,145);}
+  if(over){ctx.fillStyle='rgba(12,24,42,.68)';ctx.fillRect(0,0,720,300);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 36px system-ui';ctx.fillText('ИГРА ОКОНЧЕНА',360,130);ctx.font='bold 22px system-ui';ctx.fillText('Нажми «ЗАНОВО» или коснись экрана',360,170);}
+  requestAnimationFrame(loop);
+}
+c.addEventListener('pointerdown',jump);
+document.getElementById('jump').addEventListener('click',jump);
+document.getElementById('restart').addEventListener('click',reset);
+document.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();}if(e.key.toLowerCase()==='r')reset();});
+started=false;over=false;dino={x:76,y:218,w:42,h:48,vy:0};obstacles=[];score=0;speed=5;frame=0;loop();
+</script>
+</body></html>
